@@ -101,6 +101,24 @@ series scaled by a different constant, and XIRR does not change when every amoun
 - **Sortino** = (XIRR - risk-free) / downside deviation below zero.
 - **Calmar** = XIRR / absolute maximum drawdown.
 
+## The risk-reward frontier
+
+The scatter plots each ladder's XIRR against its maximum drawdown, then fits a slope line through
+as many strategies as the buffer allows:
+
+1. Every pair of strategies proposes a line.
+2. The line with the most strategies inside the buffer wins; ties go to the smallest total distance.
+3. The winner is refitted by least squares on the strategies inside it, and that refit is kept only
+   if it holds at least as many.
+
+The buffer is adjustable and set as a share of the XIRR range, printed in percentage points in the
+caption (default 2 percent, which is about 0.02 pp on the 20-year window). Above the band is the
+good side: more XIRR than that drawdown would predict, so the strategy earns its risk. Below the
+band is the reverse. Hovering a dot shows the strategy's name, XIRR, alpha, drawdown and rank.
+
+On the 20-year Sensex window the fit runs at about +0.24 pp of XIRR per pp of extra drawdown and
+puts 7 strategies above the band, with the original hard-coded ladder among them.
+
 ## Results: Sensex, 20 years, 11 Dec 2006 to 11 Dec 2026, daily checks, risk-free 6.5 percent
 
 | # | Ladder | XIRR | Bench | Alpha pp | Max DD | Beta | SD | Sharpe | Sortino | Calmar |
