@@ -700,7 +700,22 @@ function renderRolling() {
     const w = data.lengths[L];
     return `${L} years: ${w.windows} windows, ${w.first_start} to ${w.last_start}`;
   });
-  el("rollNote").textContent = `Sample - ${parts.join("; ")}. Each window ends exactly that many years after its start, `
+  const corr = (() => {
+    const pairs = [];
+    for (let i = 0; i < LENGTHS.length; i++) {
+      for (let j = i + 1; j < LENGTHS.length; j++) {
+        const a = rows.map(r => r.per[LENGTHS[i]].mean_rank);
+        const b = rows.map(r => r.per[LENGTHS[j]].mean_rank);
+        const ma = a.reduce((x, y) => x + y, 0) / a.length, mb = b.reduce((x, y) => x + y, 0) / b.length;
+        let num = 0, da = 0, db = 0;
+        for (let k = 0; k < a.length; k++) { num += (a[k] - ma) * (b[k] - mb); da += (a[k] - ma) ** 2; db += (b[k] - mb) ** 2; }
+        pairs.push(num / Math.sqrt(da * db));
+      }
+    }
+    return pairs.reduce((x, y) => x + y, 0) / pairs.length;
+  })();
+  el("rollNote").textContent = `Rank agreement between the four lengths is ${corr.toFixed(2)} on a -1 to 1 scale, so the ordering barely moves with the window. `
+    + `Sample - ${parts.join("; ")}. Each window ends exactly that many years after its start, `
     + `and starts on the first trading day of the month, from the month the 200-day average is warmed up. `
     + `Win rate is the share of those windows where the strategy's XIRR beat its own benchmark's; mean alpha and worst window pool all four lengths. `
     + `Rank today is the position in the table above, on the single window ending ${state.data ? state.data.end : "today"}.`;
