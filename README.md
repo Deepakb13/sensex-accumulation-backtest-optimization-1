@@ -119,6 +119,42 @@ band is the reverse. Hovering a dot shows the strategy's name, XIRR, alpha, draw
 On the 20-year Sensex window the fit runs at about +0.24 pp of XIRR per pp of extra drawdown and
 puts 7 strategies above the band, with the original hard-coded ladder among them.
 
+## Rolling windows
+
+A single window ending today can flatter a rule that only suits one stretch of market. The rolling
+table starts a window on the first trading day of every month (from the month the 200-day average is
+warmed up), runs it for exactly the chosen length, and scores every strategy against its own benchmark
+inside that window. A win is a window in which the strategy's XIRR beat the benchmark's.
+
+Sample, built by `python3 api/build_rolling.py` into `api/data/rolling.json`:
+
+- 5 years: 255 windows, 2000-10-18 to 2021-12-01
+- 10 years: 195 windows, 2000-10-18 to 2016-12-01
+- 15 years: 135 windows, 2000-10-18 to 2011-12-01
+- 20 years: 75 windows, 2000-10-18 to 2006-12-01
+
+Sensex, daily checks, Rs 500 lump on, by mean rank across all four lengths (win rate by length):
+
+| Ladder | 5y / 10y / 15y / 20y win rate | Mean rank |
+| --- | --- | --- |
+| factorial | 92% / 100% / 100% / 100% | 1.8 |
+| geo-4 | 92% / 100% / 100% / 100% | 2.7 |
+| geo-3 | 92% / 100% / 100% / 100% | 3.7 |
+| catalan | 92% / 100% / 100% / 100% | 4.7 |
+| exp-one | 92% / 100% / 100% / 100% | 5.6 |
+| ... | | |
+| flat | 87% / 82% / 73% / 51% | 35.3 |
+| inv-linear-10 | 44% / 16% / 10% / 0% | 36.3 |
+| inv-geo-1.5 | 13% / 1% / 3% / 0% | 37.2 |
+
+The aggressive ladders hold their place in every window length; the flat ladder loses its footing as
+the window lengthens; both inverted controls lose to their benchmarks in almost every window. The
+original hard-coded ladder wins 92 to 100 percent of its windows and ranks about 14th on average,
+so its single-window rank is not an artefact of the end date.
+
+The benchmark also appears as its own reference row under the comparison table, and as a diamond on
+the risk-reward scatter, labelled with the ladder whose capital it is matched to.
+
 ## Results: Sensex, 20 years, 11 Dec 2006 to 11 Dec 2026, daily checks, risk-free 6.5 percent
 
 | # | Ladder | XIRR | Bench | Alpha pp | Max DD | Beta | SD | Sharpe | Sortino | Calmar |
@@ -193,6 +229,8 @@ series for the chart.
     api/index.py        HTTP handler: the page and /api/run
     api/index.html      the page (no build step, no CDN)
     api/data/*.csv      daily closes
+    api/data/rolling.json  precomputed rolling-window win rates
+    api/build_rolling.py   rebuilds that file (takes about five minutes)
     vercel.json         routing and bundle config
 
 ## Caveats

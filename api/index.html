@@ -50,6 +50,14 @@
   tr.is-original td { background: #fff8ec; }
   tr.is-original:hover td { background: #fdf1dc; }
   tr.is-selected td { background: #eaf1fe; }
+  td.w { font-weight: 600; text-align: center; }
+  td.rankcell { position: relative; }
+  td.rankcell .rbar { position: absolute; left: 6px; bottom: 2px; height: 4px; background: rgba(31, 111, 235, .45); border-radius: 2px; }
+  td.w-hi { background: #e8f6ec; color: #05603a; }
+  td.w-mid { background: #fff5e6; color: #8a4a08; }
+  td.w-lo { background: #fdeceb; color: #912018; }
+  tr.is-benchmark td { background: #fff8ec; color: #8a4a08; border-top: 2px solid #f0dcc0; }
+  tr.is-benchmark .name { color: var(--benchmark); }
   td.name { font-weight: 600; }
   td.num, th.num { font-variant-numeric: tabular-nums; }
   .pos { color: var(--up); }
@@ -137,7 +145,7 @@
     <div class="row" style="justify-content: space-between; align-items: center;">
       <div>
         <h2 id="tableTitle">Comparison</h2>
-        <span class="muted" style="font-size:12.5px" id="tableNote">Click a column to sort, a row for the full ladder and its chart. The benchmark XIRR is the same for every ladder: each one is funded evenly with its own capital, and scaling every amount leaves XIRR unchanged.</span>
+        <span class="muted" style="font-size:12.5px" id="tableNote">Click a column to sort, a row for the full ladder and its chart. The benchmark XIRR is the same for every ladder: each one is funded evenly with its own capital, and scaling every amount leaves XIRR unchanged. The reference row at the foot of the table is that benchmark matched to the original ladder's capital.</span>
       </div>
       <button class="ghost" id="csv">Download CSV</button>
     </div>
@@ -175,6 +183,46 @@
       <span class="l-benchmark">original hard-coded ladder</span>
     </div>
     <p class="foot" id="frontierNote"></p>
+  </div>
+
+  <div class="panel" id="rollingPanel">
+    <div class="row" style="justify-content: space-between; align-items: flex-end; margin-bottom: 10px;">
+      <div>
+        <h2 style="margin-bottom: 4px;">Rolling windows: which strategies survive</h2>
+        <span class="muted" style="font-size: 12.5px;">A win is a window in which the strategy's XIRR beat its own matched benchmark. Ranked over every window, so the order does not depend on today's end date.</span>
+      </div>
+      <div>
+        <label for="rollSort">Order by</label>
+        <select id="rollSort">
+          <option value="all" selected>All lengths</option>
+          <option value="5">5-year win rate</option>
+          <option value="10">10-year win rate</option>
+          <option value="15">15-year win rate</option>
+          <option value="20">20-year win rate</option>
+          <option value="rank">Mean rank</option>
+          <option value="today">Rank today</option>
+        </select>
+      </div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="l">Strategy</th>
+            <th>5 years</th>
+            <th>10 years</th>
+            <th>15 years</th>
+            <th>20 years</th>
+            <th>Mean alpha</th>
+            <th>Worst window</th>
+            <th>Mean rank</th>
+            <th>Rank today</th>
+          </tr>
+        </thead>
+        <tbody id="rollRows"></tbody>
+      </table>
+    </div>
+    <p class="foot" id="rollNote"></p>
   </div>
 
   <div class="panel" id="detail" hidden>
@@ -223,6 +271,8 @@
       <h3>Drawdown, beta, volatility, and the three ratios</h3>
       <p>Because both sides are always fully invested in the same index, a time-weighted return series would simply reproduce the index and no two ladders could be told apart. So every risk measure here is computed on the account's <strong>value per rupee invested</strong>, R = value / capital in, which is the same basis as XIRR.</p>
       <p><strong>Drawdown</strong> is the deepest fall in R from a previous peak, and the average drawdown is the mean of every negative reading. <strong>Daily return</strong> is the day's change in R; <strong>standard deviation</strong> is that series' standard deviation annualised by the square root of 252. <strong>Beta</strong> is the strategy's daily return against the benchmark's. <strong>Sharpe</strong> is (XIRR - risk-free) / standard deviation, <strong>Sortino</strong> is (XIRR - risk-free) / downside deviation below zero, <strong>Calmar</strong> is XIRR / the absolute maximum drawdown. Ratios use the risk-free rate in the box above.</p>
+      <h3>Rolling windows</h3>
+      <p>The single table above ends on one date, so it can flatter a strategy that only suits that stretch of market. The rolling table answers the same question over every window instead: a window starts on the first trading day of every month from the month the 200-day average is warmed up, runs for exactly the chosen length, and each strategy is scored against its own benchmark inside that window. A <strong>win</strong> is a window in which the strategy's XIRR is higher than the benchmark's. <strong>Win rate</strong> is wins over windows, <strong>mean rank</strong> is its average position among the 38 strategies across those windows, and <strong>worst window</strong> is the deepest it ever fell behind its benchmark. The sample is printed under the table: 255 five-year windows, 195 of ten years, 135 of fifteen and 75 of twenty, all starting between October 2000 and December 2021. Order by any length to see whether a rule needs a particular regime.</p>
       <h3>The risk-reward frontier</h3>
       <p>Each dot is one strategy: XIRR against its maximum drawdown. The frontier is the slope that passes through as many strategies as the buffer allows: every pair of strategies proposes a line, the line with the most strategies inside the buffer wins, ties go to the smallest total distance, and the winner is refitted by least squares on the strategies inside it. The buffer is adjustable, set as a share of the XIRR range and printed in percentage points in the caption. Above the band means more XIRR than that drawdown would predict, so the strategy earns its risk; below the band means less. Hover or tap a dot for the strategy's name, alpha, XIRR and drawdown.</p>
       <h3>What is not modelled</h3>
@@ -235,7 +285,7 @@
 </main>
 
 <script>
-const state = { data: null, sortKey: "alpha", sortDir: -1, selected: null };
+const state = { data: null, rolling: null, sortKey: "alpha", sortDir: -1, selected: null };
 const el = id => document.getElementById(id);
 const fmt = (n, d = 2) => (n === null || n === undefined || Number.isNaN(n)) ? "–"
   : n.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -302,6 +352,7 @@ function renderAll() {
     + `Risk-free ${d.risk_free}%. Index price only: no dividends, no brokerage, no tax.`;
   renderCards();
   renderTable();
+  loadRolling();
   drawAlphaChart();
   drawScatter();
   if (state.selected) openDetail(state.selected, false);
@@ -359,7 +410,27 @@ function renderTable() {
     const klass = [r.id === "original" ? "is-original" : "", state.selected === r.id ? "is-selected" : ""].join(" ");
     return `<tr data-id="${r.id}" class="${klass}">${cells}</tr>`;
   }).join("");
-  el("rows").querySelectorAll("tr").forEach(tr => {
+  const b = state.data.benchmark;
+  const refCells = COLUMNS.map(c => {
+    switch (c.key) {
+      case "rank": return '<td class="num muted">&ndash;</td>';
+      case "name": return `<td class="l"><span class="name">${b.name}</span></td>`;
+      case "amounts": return `<td class="l"><span class="amt">Rs ${Math.round(b.per_week).toLocaleString("en-IN")} every Friday</span></td>`;
+      case "capital": return `<td class="num">${shortInr(b.capital)}</td>`;
+      case "xirr": return `<td class="num">${pct(b.xirr)}</td>`;
+      case "benchmark_xirr": return '<td class="num muted">same</td>';
+      case "alpha": return '<td class="num muted">reference</td>';
+      case "max_dd": return `<td class="num">${pct(b.max_dd, 1)}</td>`;
+      case "beta": return '<td class="num">1.000</td>';
+      case "sd": return `<td class="num">${pct(b.sd, 1)}</td>`;
+      case "sharpe": return `<td class="num">${fmt(b.sharpe, 3)}</td>`;
+      case "sortino": return `<td class="num">${fmt(b.sortino, 3)}</td>`;
+      case "calmar": return `<td class="num">${fmt(b.calmar, 3)}</td>`;
+      default: return "<td></td>";
+    }
+  }).join("");
+  el("rows").innerHTML += `<tr class="is-benchmark" title="Matched to the ${b.matched_to} ladder: Rs ${Math.round(b.per_week).toLocaleString("en-IN")} every Friday on ${shortInr(b.capital)} of capital">${refCells}</tr>`;
+  el("rows").querySelectorAll("tr[data-id]").forEach(tr => {
     tr.addEventListener("click", () => openDetail(tr.dataset.id, true));
   });
 }
@@ -487,6 +558,10 @@ function drawScatter() {
 
   const best = rows.slice().sort((a, b) => b.alpha - a.alpha)[0];
   const orig = rows.find(r => r.id === "original");
+  const bm = state.data.benchmark;
+  const bx = x(bm.max_dd), by = y(bm.xirr);
+  out += `<rect x="${bx - 5}" y="${by - 5}" width="10" height="10" transform="rotate(45 ${bx} ${by})" fill="var(--benchmark)" stroke="#fff" stroke-width="1.5"/>`;
+  out += `<text x="${bx + 12}" y="${by + 4}" font-size="10.5" fill="var(--benchmark)" font-weight="700">${bm.name}</text>`;
   out += `<text x="${x(best.max_dd) - 10}" y="${y(best.xirr) - 10}" text-anchor="end" font-size="10.5" fill="#1f6feb" font-weight="700">${best.name}</text>`;
   out += `<text x="${x(orig.max_dd) + 10}" y="${y(orig.xirr) + 16}" font-size="10.5" fill="var(--benchmark)" font-weight="700">original</text>`;
   svg.innerHTML = out;
@@ -500,6 +575,7 @@ function drawScatter() {
       + `ties go to the smallest total distance, then the line is refitted by least squares on the strategies inside it.`
     : "Not enough points to fit a frontier.";
 
+  pts.push({ x: bm.max_dd, y: bm.xirr, row: { name: bm.name, xirr: bm.xirr, max_dd: bm.max_dd, alpha: null, rank: null, reference: bm.matched_to } });
   attachHover(svg, pts, x, y);
 }
 
@@ -519,9 +595,13 @@ function attachHover(svg, pts, x, y) {
     if (!near) { tip.hidden = true; current = null; return; }
     if (near !== current) {
       const r = near.row;
-      tip.innerHTML = `<b>${r.name}</b>`
-        + `<span>XIRR</span> ${pct(r.xirr)} &nbsp; <span>alpha</span> <span class="${r.alpha >= 0 ? "up" : "down"}">${signed(r.alpha)} pp</span><br>`
-        + `<span>max drawdown</span> ${pct(r.max_dd, 1)} &nbsp; <span>rank</span> ${r.rank} of ${pts.length}`;
+      tip.innerHTML = r.reference
+        ? `<b>${r.name}</b><span>matched to the ${r.reference} ladder</span><br>`
+          + `<span>XIRR</span> ${pct(r.xirr)} &nbsp; <span>max drawdown</span> ${pct(r.max_dd, 1)}<br>`
+          + `<span>the weekly investment every strategy is measured against</span>`
+        : `<b>${r.name}</b>`
+          + `<span>XIRR</span> ${pct(r.xirr)} &nbsp; <span>alpha</span> <span class="${r.alpha >= 0 ? "up" : "down"}">${signed(r.alpha)} pp</span><br>`
+          + `<span>max drawdown</span> ${pct(r.max_dd, 1)} &nbsp; <span>rank</span> ${r.rank} of ${rows.length}`;
       current = near;
     }
     tip.hidden = false;
@@ -540,6 +620,90 @@ function attachHover(svg, pts, x, y) {
       setTimeout(() => { tip.hidden = true; }, 2600);
     }
   };
+}
+
+async function loadRolling() {
+  const q = new URLSearchParams({
+    rolling: "1",
+    index: el("index").value,
+    variant: el("variant").value,
+    lump: el("lump").checked ? "1" : "0"
+  });
+  try {
+    const res = await fetch("/api/rolling?" + q.toString());
+    state.rolling = res.ok ? await res.json() : null;
+  } catch (err) {
+    state.rolling = null;
+  }
+  renderRolling();
+}
+
+const LENGTHS = ["5", "10", "15", "20"];
+
+function renderRolling() {
+  const data = state.rolling;
+  const body = el("rollRows");
+  if (!data || !data.lengths) {
+    body.innerHTML = '<tr><td class="l muted" colspan="9">Rolling data is not available for this combination yet.</td></tr>';
+    el("rollNote").textContent = "";
+    return;
+  }
+  const todayRank = {};
+  (state.data ? state.data.ladders : []).forEach(r => { todayRank[r.id] = r.rank; });
+
+  const rows = Object.keys(data.lengths["5"].ladders).map(id => {
+    const per = {};
+    LENGTHS.forEach(L => { per[L] = data.lengths[L].ladders[id]; });
+    const rate = L => per[L].wins / data.lengths[L].windows;
+    return {
+      id,
+      name: (state.data ? (state.data.ladders.find(r => r.id === id) || {}).name : id) || id,
+      per,
+      overall: LENGTHS.reduce((s, L) => s + rate(L), 0) / LENGTHS.length,
+      meanAlpha: LENGTHS.reduce((s, L) => s + per[L].mean_alpha, 0) / LENGTHS.length,
+      worst: Math.min(...LENGTHS.map(L => per[L].worst_alpha)),
+      meanRank: LENGTHS.reduce((s, L) => s + per[L].mean_rank, 0) / LENGTHS.length,
+      today: todayRank[id] || null
+    };
+  });
+
+  const mode = el("rollSort").value;
+  rows.sort((a, b) => {
+    if (mode === "all") return (b.overall - a.overall) || (a.meanRank - b.meanRank);
+    if (mode === "rank") return a.meanRank - b.meanRank;
+    if (mode === "today") return (a.today || 999) - (b.today || 999);
+    return ((b.per[mode].wins / data.lengths[mode].windows) - (a.per[mode].wins / data.lengths[mode].windows)) || (a.meanRank - b.meanRank);
+  });
+
+  const cell = (L, row) => {
+    const w = data.lengths[L];
+    const rate = row.per[L].wins / w.windows;
+    const klass = rate >= 0.75 ? "w-hi" : rate >= 0.5 ? "w-mid" : "w-lo";
+    return `<td class="w ${klass}" title="${row.per[L].wins} of ${w.windows} windows, mean alpha ${signed(row.per[L].mean_alpha)} pp, mean rank ${fmt(row.per[L].mean_rank, 1)}">${Math.round(rate * 100)}%</td>`;
+  };
+
+  body.innerHTML = rows.map((row, i) => `
+    <tr data-id="${row.id}" class="${row.id === "original" ? "is-original" : ""}">
+      <td class="l"><span class="muted">${i + 1}</span> &nbsp;<span class="name">${row.name}</span></td>
+      ${LENGTHS.map(L => cell(L, row)).join("")}
+      <td class="num ${cls(row.meanAlpha)}">${signed(row.meanAlpha)}</td>
+      <td class="num ${cls(row.worst)}">${signed(row.worst)}</td>
+      <td class="num rankcell"><span class="rbar" style="width:${Math.max(4, (1 - (row.meanRank - 1) / 37) * 100)}%"></span>${fmt(row.meanRank, 1)}</td>
+      <td class="num">${row.today || "&ndash;"}</td>
+    </tr>`).join("");
+
+  body.querySelectorAll("tr[data-id]").forEach(tr => {
+    tr.addEventListener("click", () => openDetail(tr.dataset.id, true));
+  });
+
+  const parts = LENGTHS.map(L => {
+    const w = data.lengths[L];
+    return `${L} years: ${w.windows} windows, ${w.first_start} to ${w.last_start}`;
+  });
+  el("rollNote").textContent = `Sample - ${parts.join("; ")}. Each window ends exactly that many years after its start, `
+    + `and starts on the first trading day of the month, from the month the 200-day average is warmed up. `
+    + `Win rate is the share of those windows where the strategy's XIRR beat its own benchmark's; mean alpha and worst window pool all four lengths. `
+    + `Rank today is the position in the table above, on the single window ending ${state.data ? state.data.end : "today"}.`;
 }
 
 async function openDetail(id, scroll) {
@@ -615,6 +779,7 @@ el("run").addEventListener("click", run);
 el("rf").addEventListener("change", run);
 el("lump").addEventListener("change", run);
 el("tol").addEventListener("input", drawScatter);
+el("rollSort").addEventListener("change", renderRolling);
 el("closeDetail").addEventListener("click", () => { el("detail").hidden = true; state.selected = null; renderTable(); });
 
 el("csv").addEventListener("click", () => {

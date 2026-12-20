@@ -18,6 +18,7 @@ if str(HERE) not in sys.path:
 import backtest  # noqa: E402
 
 INDEX_HTML = (HERE / "index.html").read_text(encoding="utf-8")
+ROLLING_JSON = HERE / "data" / "rolling.json"
 
 
 class handler(BaseHTTPRequestHandler):
@@ -33,10 +34,24 @@ class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         query = parse_qs(parsed.query)
-        if "years" in query or "index" in query or "variant" in query:
+        if "rolling" in query:
+            self._rolling(query)
+        elif "years" in query or "index" in query or "variant" in query:
             self._run(query)
         else:
             self._send(200, INDEX_HTML, "text/html; charset=utf-8")
+
+    def _rolling(self, query):
+        index = (query.get("index", ["sensex"])[0] or "sensex").lower()
+        variant = (query.get("variant", ["daily"])[0] or "daily").lower()
+        lump = "lump" if query.get("lump", ["1"])[0] not in ("0", "false", "no") else "no_lump"
+        try:
+            payload = json.loads(ROLLING_JSON.read_text(encoding="utf-8"))
+            slice_ = payload[index][variant][lump]
+        except Exception as exc:
+            self._send(500, json.dumps({"error": "rolling data unavailable: %s" % exc}), "application/json")
+            return
+        self._send(200, json.dumps(slice_), "application/json")
 
     def _run(self, query):
         index = (query.get("index", ["sensex"])[0] or "sensex").lower()

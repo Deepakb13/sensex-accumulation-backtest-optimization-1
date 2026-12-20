@@ -271,6 +271,7 @@ def run(index, years, variant="daily", lump=True, rf=6.5, ladder_id=None):
         level_counts[levels[i]] += 1
 
     rows = []
+    reference = None
     for ladder in ladder_book.LADDERS:
         amounts = ladder_amounts(ladder, levels, crashes, week_end, variant, lump)
         sim = simulate(amounts, i0, i1, closes, dates)
@@ -279,6 +280,23 @@ def run(index, years, variant="daily", lump=True, rf=6.5, ladder_id=None):
         risk = risk_block(sim, bench_sim["returns"], rf)
         bench_risk = risk_block(bench_sim, sim["returns"], rf)
         alpha = (sim["xirr"] - bench_sim["xirr"]) * 100.0
+        if ladder["id"] == "original":
+            reference = {
+                "name": "Sensex SIP benchmark" if index == "sensex" else "Nifty 50 SIP benchmark",
+                "matched_to": ladder["name"],
+                "capital": bench_sim["capital"],
+                "final_value": bench_sim["value"],
+                "xirr": bench_sim["xirr"] * 100.0,
+                "max_dd": bench_sim["max_dd"] * 100.0,
+                "avg_dd": bench_sim["avg_dd"] * 100.0,
+                "underwater_pct": bench_sim["underwater_pct"],
+                "sd": bench_risk["sd"],
+                "downside": bench_risk["downside"],
+                "sharpe": bench_risk["sharpe"],
+                "sortino": bench_risk["sortino"],
+                "calmar": bench_risk["calmar"],
+                "per_week": per_week,
+            }
         rows.append({
             "id": ladder["id"],
             "name": ladder["name"],
@@ -315,6 +333,7 @@ def run(index, years, variant="daily", lump=True, rf=6.5, ladder_id=None):
         })
 
     rows.sort(key=lambda r: r["alpha"], reverse=True)
+    reference["label"] = INDICES[index]["label"]
     for rank, row in enumerate(rows, 1):
         row["rank"] = rank
 
@@ -335,6 +354,7 @@ def run(index, years, variant="daily", lump=True, rf=6.5, ladder_id=None):
         "levels": ladder_book.LEVELS,
         "total_weight": ladder_book.TOTAL_WEIGHT,
         "ladders": rows,
+        "benchmark": reference,
     }
 
     if ladder_id:
