@@ -712,9 +712,10 @@ function renderRolling() {
         pairs.push(num / Math.sqrt(da * db));
       }
     }
-    return pairs.reduce((x, y) => x + y, 0) / pairs.length;
+    return pairs;
   })();
-  el("rollNote").textContent = `Rank agreement between the four lengths is ${corr.toFixed(2)} on a -1 to 1 scale, so the ordering barely moves with the window. `
+  const cLo = Math.min(...corr), cHi = Math.max(...corr);
+  el("rollNote").textContent = `Rank agreement across the four lengths: the correlation of mean ranks between any two lengths runs ${cLo.toFixed(3)} to ${cHi.toFixed(3)} on a -1 to 1 scale (1 = identical ordering), so the ranking barely moves with the window length. `
     + `Sample - ${parts.join("; ")}. Each window ends exactly that many years after its start, `
     + `and starts on the first trading day of the month, from the month the 200-day average is warmed up. `
     + `Win rate is the share of those windows where the strategy's XIRR beat its own benchmark's; mean alpha and worst window pool all four lengths. `
