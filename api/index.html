@@ -80,7 +80,7 @@
 <body>
 <main>
   <h1>Accumulation strategy optimization</h1>
-  <p class="lede"><span id="countLede">Every</span> investment ladder, each built from a named arithmetic rule, each scored against a Sensex benchmark that receives exactly the same total capital. Same budget in every case: what changes is how it is spread across the seven EMA levels.</p>
+  <p class="lede"><span id="countLede">38</span> investment ladders, each built from a named arithmetic rule, each scored against a Sensex benchmark that receives exactly the same total capital. Same budget in every case: what changes is how it is spread across the seven EMA levels.</p>
 
   <div class="panel">
     <div class="controls">
@@ -388,8 +388,8 @@ function drawScatter() {
   });
   const best = rows.slice().sort((a, b) => b.alpha - a.alpha)[0];
   const orig = rows.find(r => r.id === "original");
-  out += `<text x="${x(best.max_dd) + 9}" y="${y(best.xirr) + 4}" font-size="10.5" fill="#1f6feb" font-weight="700">${best.name}</text>`;
-  out += `<text x="${x(orig.max_dd) + 9}" y="${y(orig.xirr) + 14}" font-size="10.5" fill="var(--benchmark)" font-weight="700">original</text>`;
+  out += `<text x="${x(best.max_dd) - 9}" y="${y(best.xirr) - 9}" text-anchor="end" font-size="10.5" fill="#1f6feb" font-weight="700">${best.name}</text>`;
+  out += `<text x="${x(orig.max_dd) + 9}" y="${y(orig.xirr) + 15}" font-size="10.5" fill="var(--benchmark)" font-weight="700">original</text>`;
   svg.innerHTML = out;
 }
 
@@ -420,8 +420,8 @@ async function openDetail(id, scroll) {
       ["XIRR", pct(row.xirr), pct(row.benchmark_xirr)],
       ["Alpha", `<strong class="${cls(row.alpha)}">${signed(row.alpha)} pp</strong>`, "same money"],
       ["Max drawdown", pct(row.max_dd, 1), pct(row.benchmark_max_dd, 1)],
-      ["Average drawdown", pct(row.avg_dd, 1), "–"],
-      ["Days underwater", pct(row.underwater_pct, 1), "–"],
+      ["Average drawdown", pct(row.avg_dd, 1), pct(row.benchmark_avg_dd, 1)],
+      ["Days underwater", pct(row.underwater_pct, 1), pct(row.benchmark_underwater_pct, 1)],
       ["Beta", fmt(row.beta, 3), "1.000"],
       ["Std deviation", pct(row.sd, 1), pct(row.benchmark_sd, 1)],
       ["Sharpe", fmt(row.sharpe, 3), fmt(row.benchmark_sharpe, 3)],
@@ -432,7 +432,7 @@ async function openDetail(id, scroll) {
     el("detailMetrics").innerHTML = rows.map(r => `<tr><td class="l">${r[0]}</td><td class="num">${r[1]}</td><td class="num muted">${r[2]}</td></tr>`).join("");
     el("detailAmountNote").textContent += ` Benchmark: ${inr(data.series.benchmark_per_week)} every Friday.`;
     drawDetailChart(data.series);
-    if (scroll) el("detail").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (scroll) el("detail").scrollIntoView({ block: "start" });
     if (history.replaceState) history.replaceState(null, "", "#" + id);
   } catch (err) {
     el("detailTitle").innerHTML = `<span class="err">Could not load the ladder: ${err.message}</span>`;
@@ -488,7 +488,7 @@ el("csv").addEventListener("click", () => {
 });
 
 const linked = location.hash ? location.hash.slice(1) : null;
-run().then(() => { if (linked) openDetail(linked, true); });
+run().then(() => { if (linked) openDetail(linked, false); });
 </script>
 </body>
 </html>

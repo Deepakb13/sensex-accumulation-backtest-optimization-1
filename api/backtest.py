@@ -295,6 +295,8 @@ def run(index, years, variant="daily", lump=True, rf=6.5, ladder_id=None):
             "benchmark_per_week": per_week,
             "benchmark_value": bench_sim["value"],
             "benchmark_max_dd": bench_sim["max_dd"] * 100.0,
+            "benchmark_avg_dd": bench_sim["avg_dd"] * 100.0,
+            "benchmark_underwater_pct": bench_sim["underwater_pct"],
             "benchmark_sd": bench_risk["sd"],
             "benchmark_sharpe": bench_risk["sharpe"],
             "benchmark_sortino": bench_risk["sortino"],
